@@ -1,6 +1,7 @@
 node_modules/
 dist/
 src-tauri/target/
+.agents/
 .env
 .env.*
 !.env.example
