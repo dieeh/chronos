@@ -137,6 +137,10 @@ pub fn run() {
                 tracing::warn!(error = %err, "Failed to initialize system tray");
             }
 
+            if let Ok(settings) = repo.get_settings() {
+                os::sync_autostart_on_startup(app.handle(), settings.autostart_enabled);
+            }
+
             os::spawn_reminder_worker(app.handle().clone(), repo);
             crate::sync::spawn_periodic_sync(sync_coordinator);
 

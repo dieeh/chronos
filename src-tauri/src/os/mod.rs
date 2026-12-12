@@ -213,12 +213,47 @@ where
 }
 
 /// Enables or disables launch-at-login autostart using `tauri-plugin-autostart`.
+///
+/// In debug builds (`debug_assertions`), enabling OS autostart is skipped so the
+/// console-subsystem development binary (`target/debug/...`) is never registered
+/// in Windows Startup (`HKCU\...\Run`). Disabling still runs so stale entries can
+/// be cleared cleanly.
 pub fn set_autostart(app: &tauri::AppHandle, enabled: bool) -> AppResult<()> {
     let autolaunch = app.autolaunch();
     if enabled {
+        if cfg!(debug_assertions) {
+            tracing::info!(
+                "Skipping OS autostart registration in debug build to avoid registering console binary"
+            );
+            return Ok(());
+        }
         autolaunch.enable().map_err(os_err)
     } else {
         autolaunch.disable().map_err(os_err)
+    }
+}
+
+/// Reconciles the OS autostart registration on startup in release builds so the
+/// Windows Startup entry always matches `app_settings.autostart_enabled` and points
+/// to the currently installed GUI release binary (replacing any stale debug path).
+pub fn sync_autostart_on_startup(app: &tauri::AppHandle, enabled: bool) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    if enabled {
+        if let Err(err) = set_autostart(app, true) {
+            tracing::warn!(
+                error = %err,
+                "Failed to refresh OS autostart entry on startup"
+            );
+        }
+    } else if app.autolaunch().is_enabled().unwrap_or(false) {
+        if let Err(err) = set_autostart(app, false) {
+            tracing::warn!(
+                error = %err,
+                "Failed to remove stale OS autostart entry on startup"
+            );
+        }
     }
 }
 
